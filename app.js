@@ -1,16 +1,18 @@
-import { presets, initial, motionControls, definition, snippet } from './effects.js'
-import { icon } from './icons.js'
+import { presets, initial, motionControls, definition, snippet } from './effects.js?v=1.1'
+import { icon } from './icons.js?v=1.1'
 
 const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
 const names = Object.keys(presets)
-const backgrounds = ['#EFECFA', '#FFFFFF', '#FBE6CD', '#22212C']
+const backgrounds = ['#EFECFA', '#FFFFFF', '#FBE6CD', '#24232E']
+const darkMode = () => document.documentElement.dataset.theme === 'dark'
+let studio, advanced = false
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)').matches
 const effects = Object.fromEntries(names.map(name => [name, initial(name)]))
 if (prefersStill) effects.Halftone.animate = false
 let state = {
   name: names[0], effects, sample: 'text', words: 'Groovy', typeface: 'display',
-  stars: true, image: 'assets/peak.jpg', shape: 0, background: backgrounds[0]
+  stars: true, image: 'assets/peak.jpg', shape: 0, background: null
 }
 const settings = () => state.effects[state.name]
 const past = [], future = []
@@ -38,8 +40,8 @@ function restore(from, to) {
   render()
 }
 function historyButtons() {
-  $('#undo').disabled = !past.length
-  $('#redo').disabled = !future.length
+  $('#undo').disabled = advanced ? !studio.cm.canUndo() : !past.length
+  $('#redo').disabled = advanced ? !studio.cm.canRedo() : !future.length
 }
 function pressed(element, active) {
   element.setAttribute('aria-pressed', active)
@@ -51,22 +53,39 @@ function tool(button, glyph, label) {
 }
 
 all('[data-icon]').forEach(button => button.insertAdjacentHTML('afterbegin', icon(button.dataset.icon)))
-$('#presets').innerHTML = names.map((name, i) => {
-  const params = { ...initial(name), animate: false, ...[
-    {size: 2.7, gap: 4, x: 4, y: 7}, {x: 4, y: 1}, {size: .8, opacity: 85},
-    {amount: 17, frequency: 29}, {width: 2, padding: 2}, {blur: 5, spread: 1}
-  ][i] }
-  $('#thumb-defs').insertAdjacentHTML('beforeend', definition(name, params, 'preview-' + i))
-  return `<button class="preset" data-name="${name}">
-    <span class="thumb" aria-hidden="true" style="background:${presets[name].background};color:${name === 'Glow' ? 'white' : '#1a1822'}"><span style="filter:url(#preview-${i})">Aa</span>${icon('check')}</span>
-    ${name}</button>`
-}).join('')
+function thumbnails() {
+  $('#thumb-defs').innerHTML = ''
+  const colors = ['#372e56','#472c39','#473c29','#203f39','#482d40','#2a2542']
+  $('#presets').innerHTML = names.map((name, i) => {
+    const params = { ...initial(name), animate: false, ...[
+      {size: 2.7, gap: 4, x: 4, y: 7}, {x: 4, y: 1}, {size: .8, opacity: 85},
+      {amount: 17, frequency: 29}, {width: 2, padding: 2}, {blur: 5, spread: 1}
+    ][i] }
+    const id = 'preview-' + i + '-' + document.documentElement.dataset.theme
+    if (darkMode() && name === 'Grain') params.color = '#261d12'
+    $('#thumb-defs').insertAdjacentHTML('beforeend', definition(name, params, id))
+    return `<button class="preset" data-name="${name}">
+      <span class="thumb" aria-hidden="true" style="background:${darkMode() ? colors[i] : presets[name].background};color:${darkMode() || name === 'Glow' ? 'white' : '#1a1822'}"><span style="filter:url(#${id})">Aa</span>${icon('check')}</span>
+      ${name}</button>`
+  }).join('')
+  all('.preset').forEach(button => pressed(button, button.dataset.name === state.name))
+  tool($('#theme'), darkMode() ? 'sun' : 'moon', darkMode() ? 'Switch to light mode' : 'Switch to dark mode')
+}
+thumbnails()
+$('#theme').onclick = () => {
+  const theme = darkMode() ? 'light' : 'dark'
+  document.documentElement.dataset.theme = theme
+  try { localStorage.setItem('fl-theme', theme) } catch { /* Optional preference */ }
+  thumbnails()
+  paintBackground()
+  studio?.cm.recolor()
+}
 $('#swatches').innerHTML = backgrounds.map((c, i) =>
   `<button style="background:${c}" data-bg="${c}" aria-label="${['Lavender', 'White', 'Peach', 'Charcoal'][i]} background"></button>`
 ).join('')
 
 function paintBackground() {
-  const color = state.background
+  const color = state.background || backgrounds[darkMode() ? 3 : 0]
   const [r, g, b] = color.slice(1).match(/../g).map(c => parseInt(c, 16))
   const dark = .299 * r + .587 * g + .114 * b < 140
   $('#canvas').style.setProperty('--bg', color)
@@ -75,6 +94,7 @@ function paintBackground() {
   all('[data-bg]').forEach(button => pressed(button, button.dataset.bg === color))
   $('#custom').value = color
   $('.rainbow').classList.toggle('selected', !backgrounds.includes(color))
+  if (advanced) studio.draw()
 }
 
 function burst(points, radius) {
@@ -97,6 +117,7 @@ function fit() {
 }
 function subject() {
   const element = $('#subject')
+  element.dataset.sample = state.sample
   const edit = $('#edit')
   edit.hidden = false
   element.innerHTML = ''
@@ -123,19 +144,26 @@ function subject() {
     edit.hidden = true
   }
   all('[data-sample]').forEach(button => pressed(button, button.dataset.sample === state.sample))
+  if (advanced) studio.sample()
 }
 new ResizeObserver(fit).observe($('#viewport'))
 document.fonts.ready.then(fit)
 
 function preview() {
+  tool($('#compare'), bypass ? 'hidden' : 'eye', bypass ? 'Show effect' : 'Hide effect')
+  pressed($('#compare'), bypass)
+  if (advanced) {
+    $('#subject').style.filter = 'none'
+    $('#definitions').replaceChildren()
+    studio.show(state.name, settings())
+    return studio.draw()
+  }
   // WebKit can keep an old filter alive if its replacement reuses the same ID.
   const id = 'live-' + ++revision
   $('#definitions').innerHTML = definition(state.name, settings(), id)
   const svg = $('#definitions svg')
   svg.setCurrentTime(0)
   $('#subject').style.filter = bypass ? 'none' : 'url(#' + id + ')'
-  tool($('#compare'), bypass ? 'hidden' : 'eye', bypass ? 'Show effect' : 'Hide effect')
-  pressed($('#compare'), bypass)
   if ($('#replay')) tool($('#replay'), 'reset', 'Replay animation')
 }
 
@@ -238,20 +266,50 @@ function render() {
   paintBackground()
   subject()
   all('.preset').forEach(button => pressed(button, button.dataset.name === state.name))
-  controls()
+  if (!advanced) controls()
   preview()
 }
+async function switchMode(next) {
+  if (advanced === next) return
+  if (next && !studio) {
+    $('#advanced').disabled = true
+    try {
+      const {makeStudio} = await import('./studio.js')
+      studio = await makeStudio({historyButtons, toast})
+    } catch (error) {
+      console.error(error)
+      return toast('Could not load the code editor. Refresh and retry.')
+    } finally { $('#advanced').disabled = false }
+  }
+  advanced = next
+  if (!advanced) studio.close()
+  document.body.classList.toggle('advanced', advanced)
+  pressed($('#advanced'), advanced)
+  pressed($('#simple'), !advanced)
+  $('#studio').hidden = $('#stage').hidden = $('#html-sample').hidden = !advanced
+  $('#code-dialog .pair').hidden = advanced
+  $('#include-markup').hidden = !advanced
+  $('aside').scrollTop = 0
+  render()
+}
+$('#advanced').onclick = () => switchMode(true)
+$('#simple').onclick = () => switchMode(false)
 all('[data-sample]').forEach(button => button.onclick = () => {
-  if (state.sample === button.dataset.sample) return
+  if (state.sample === button.dataset.sample) {
+    if (advanced) studio.sample()
+    return
+  }
   remember()
   state.sample = button.dataset.sample
   subject()
 })
-all('.preset').forEach(button => button.onclick = () => {
+$('#presets').onclick = e => {
+  const button = e.target.closest('.preset')
+  if (!button) return
   if (state.name !== button.dataset.name) remember()
   state.name = button.dataset.name
   render()
-})
+}
 all('[data-bg]').forEach(button => button.onclick = () => {
   remember()
   state.background = button.dataset.bg
@@ -275,12 +333,12 @@ zoomButtons.forEach((button, i) => button.onclick = () => {
   zoomButtons[0].disabled = zoom === 25
   zoomButtons[2].disabled = zoom === 300
   $('#percent').textContent = zoom + '%'
-  $('#scale').style.setProperty('--zoom', zoom / 100)
+  $('#canvas').style.setProperty('--zoom', zoom / 100)
 })
-$('#undo').onclick = () => restore(past, future)
-$('#redo').onclick = () => restore(future, past)
+$('#undo').onclick = () => advanced ? studio.cm.undo() : restore(past, future)
+$('#redo').onclick = () => advanced ? studio.cm.redo() : restore(future, past)
 document.addEventListener('keydown', e => {
-  if ($('dialog[open]') || e.target.matches('input,select')) return
+  if ($('dialog[open]') || e.target.matches('input,select') || e.target.isContentEditable) return
   if (e.key === 'Escape' && $('.expanded')) $('#expand').click()
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault()
@@ -354,6 +412,8 @@ $('#canvas').ondrop = e => {
 }
 
 function code() {
+  $('#copy').innerHTML = icon('copy') + 'Copy code'
+  if (advanced) return studio.code()
   const selector = $('#selector').value.trim()
   const target = $('#target').value
   const valid = selector && !/[{}<>;,]/.test(selector) && CSS.supports('selector(' + selector + target + ')')
@@ -364,9 +424,13 @@ function code() {
       : 'The filter follows the visible pixels of the selected element.')
     : 'Enter a single valid CSS selector.'
   $('code').textContent = valid ? snippet(state.name, settings(), selector, target) : ''
-  $('#copy').innerHTML = icon('copy') + 'Copy code'
 }
-$('#export').onclick = () => { code(); $('#code-dialog').showModal() }
+$('#markup').onchange = code
+$('#export').onclick = () => {
+  $('#markup').checked = advanced && studio.usingHTML()
+  code()
+  $('#code-dialog').showModal()
+}
 $('#selector').oninput = $('#target').onchange = code
 $('#copy').onclick = async () => {
   try {

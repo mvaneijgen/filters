@@ -4,7 +4,9 @@ import {readFileSync} from 'node:fs'
 import {presets, initial, snippet, definition} from '../effects.js'
 
 test('release metadata', () => {
-  assert.match(readFileSync('index.html', 'utf8'), /class="version">v1\.0</)
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  assert.equal(version, '1.1.0')
+  assert.ok(readFileSync('index.html', 'utf8').includes('class="version">v' + version.slice(0, -2) + '<'))
   assert.equal(readFileSync('CNAME','utf8').trim(), 'filters.mvaneijgen.nl')
 })
 

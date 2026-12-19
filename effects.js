@@ -21,7 +21,7 @@ export const presets = {
   },
   Grain: {
     background: '#fbebc9',
-    values: { size: 1.2, opacity: 65, color: '#ffffff', seed: 3 },
+    values: { size: 1.2, opacity: 75, color: '#897cb7', seed: 3 },
     groups: { Texture: [slider('size', 'Grain size', .5, 6, 'px', .1), slider('seed', 'Seed', 1, 100, ''), color(), opacity] }
   },
   Ripple: {

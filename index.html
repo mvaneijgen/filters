@@ -1,20 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Filter Lab · Live SVG &amp; CSS effects</title>
+  <script>try { if (localStorage.getItem('fl-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
   <meta name="description" content="Experiment with animated halftone shadows, grain, distortion and more. Preview on text, images and sections. Copy the SVG and CSS to your site.">
   <link rel="icon" href="assets/mark.svg">
   <link rel="preload" href="assets/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=1.1">
+  <link rel="stylesheet" href="samples.css">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="app.js?v=1.1"></script>
 </head>
 <body>
   <header>
     <h1><img src="assets/mark.svg" width="36" height="36" alt="">Filter Lab</h1>
-    <span class="version">v1.0</span>
+    <span class="version">v1.1</span>
+    <div id="modes" role="group" aria-label="Editing mode">
+      <button id="simple" aria-pressed="true" data-icon="sliders">Controls</button>
+      <button id="advanced" aria-pressed="false" data-icon="code">Advanced</button>
+    </div>
     <div class="actions">
+      <button id="theme" title="Switch theme" aria-label="Switch theme"></button>
       <button id="undo" aria-label="Undo" title="Undo" data-icon="undo"></button>
       <button id="redo" aria-label="Redo" title="Redo" data-icon="redo"></button>
       <span class="rule"></span>
@@ -31,6 +39,7 @@
             <button data-icon="image" data-sample="image">Image</button>
             <button data-icon="shapes" data-sample="shape">Shape</button>
             <button data-icon="section" data-sample="section">Section</button>
+            <button id="html-sample" hidden>HTML</button>
           </div>
           <div class="toolbar">
             <button id="compare" data-icon="eye" aria-label="Hide effect" title="Hide effect"></button>
@@ -39,6 +48,7 @@
           </div>
         </div>
         <div id="viewport"><div id="scale"><div id="subject"></div></div></div>
+        <div id="stage" hidden></div>
         <div class="canvas-row bottom">
           <div class="toolbar" id="zoom">
             <button data-icon="minus" aria-label="Zoom out"></button>
@@ -65,6 +75,32 @@
         </div>
         <div id="controls"></div>
       </div>
+      <section id="studio" hidden aria-label="Advanced editor">
+        <div class="studio-head">
+          <div class="title">
+            <h2 id="draft-name"></h2>
+            <div class="studio-actions">
+              <button id="new" title="Start an empty filter" data-icon="plus">New</button>
+              <button id="reload" title="Replace draft with current controls" data-icon="reset">From controls</button>
+            </div>
+          </div>
+          <div class="files" role="group" aria-label="Source files">
+            <button data-file="svg">SVG</button>
+            <button data-file="tile">Tile</button>
+            <button data-file="css">CSS</button>
+            <button data-file="html">HTML</button>
+          </div>
+        </div>
+        <div id="source"></div>
+        <div class="studio-foot">
+          <div class="insert-row">
+            <select id="primitive" aria-label="Add SVG primitive"></select>
+            <button id="restart" class="bordered" data-icon="play">Replay</button>
+          </div>
+          <p id="feedback" role="status"></p>
+          <p id="file-help"></p>
+        </div>
+      </section>
     </aside>
   </main>
   <div id="definitions"></div>
@@ -85,6 +121,7 @@
       <label>CSS selector<input id="selector" value=".filtered" maxlength="100" spellcheck="false"></label>
       <label>Apply to<select id="target"><option value="">Element</option><option>::before</option><option>::after</option></select></label>
     </div>
+    <label class="check" id="include-markup" hidden><input type="checkbox" id="markup">Include custom HTML</label>
     <p id="instructions"></p>
     <pre tabindex="0"><code></code></pre>
     <button class="primary" id="copy" data-icon="copy">Copy code</button>
