@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filter Lab · Live SVG &amp; CSS effects</title>
+  <meta name="description" content="Experiment with animated halftone shadows, grain, distortion and more. Preview on text, images and sections. Copy the SVG and CSS to your site.">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="preload" href="assets/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="assets/mark.svg" width="36" height="36" alt="">Filter Lab</h1>
+    <span class="version">v1.0</span>
+    <div class="actions">
+      <button id="undo" aria-label="Undo" title="Undo" data-icon="undo"></button>
+      <button id="redo" aria-label="Redo" title="Redo" data-icon="redo"></button>
+      <span class="rule"></span>
+      <button id="shuffle" class="bordered" aria-label="Randomize" title="Randomize effect" data-icon="shuffle"><span>Randomize</span></button>
+      <button id="export" class="primary" data-icon="code">Get code</button>
+    </div>
+  </header>
+  <main>
+    <div class="workspace">
+      <section id="canvas" aria-label="Live preview">
+        <div class="canvas-row top">
+          <div class="toolbar" id="samples" aria-label="Preview content" role="group">
+            <button data-icon="type" data-sample="text">Text</button>
+            <button data-icon="image" data-sample="image">Image</button>
+            <button data-icon="shapes" data-sample="shape">Shape</button>
+            <button data-icon="section" data-sample="section">Section</button>
+          </div>
+          <div class="toolbar">
+            <button id="compare" data-icon="eye" aria-label="Hide effect" title="Hide effect"></button>
+            <span class="rule"></span>
+            <button id="expand" data-icon="expand" aria-label="Expand preview" title="Expand preview"></button>
+          </div>
+        </div>
+        <div id="viewport"><div id="scale"><div id="subject"></div></div></div>
+        <div class="canvas-row bottom">
+          <div class="toolbar" id="zoom">
+            <button data-icon="minus" aria-label="Zoom out"></button>
+            <button id="percent" title="Reset zoom">100%</button>
+            <button data-icon="plus" aria-label="Zoom in"></button>
+          </div>
+          <button id="edit" data-icon="edit">Edit text</button>
+          <div class="toolbar" id="background" role="group" aria-label="Canvas background">
+            <div id="swatches"></div>
+            <label class="rainbow" title="Custom background"><input type="color" id="custom" aria-label="Custom background"></label>
+          </div>
+        </div>
+      </section>
+      <section id="library">
+        <h2>Effects</h2>
+        <div id="presets"></div>
+      </section>
+    </div>
+    <aside aria-label="Effect controls">
+      <div class="inspector">
+        <div class="title">
+          <h2 id="effect-name"></h2>
+          <button id="reset" data-icon="reset" aria-label="Reset effect" title="Reset effect"></button>
+        </div>
+        <div id="controls"></div>
+      </div>
+    </aside>
+  </main>
+  <div id="definitions"></div>
+  <div id="thumb-defs"></div>
+  <input hidden type="file" id="upload" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml">
+  <dialog id="editor">
+    <form method="dialog" id="text-form">
+      <div class="title"><h2>Edit text</h2><button type="button" class="close" data-icon="close" aria-label="Close"></button></div>
+      <label>Preview text<input id="words" maxlength="60" required></label>
+      <label>Typeface<select id="typeface"><option value="display">Shrikhand</option><option value="sans">Manrope</option><option value="serif">Georgia</option><option value="mono">Monospace</option></select></label>
+      <label class="check"><input type="checkbox" id="sparkles">Show sparkles</label>
+      <button class="primary">Apply</button>
+    </form>
+  </dialog>
+  <dialog id="code-dialog">
+    <div class="title"><h2>Get code</h2><button class="close" data-icon="close" aria-label="Close"></button></div>
+    <div class="pair">
+      <label>CSS selector<input id="selector" value=".filtered" maxlength="100" spellcheck="false"></label>
+      <label>Apply to<select id="target"><option value="">Element</option><option>::before</option><option>::after</option></select></label>
+    </div>
+    <p id="instructions"></p>
+    <pre tabindex="0"><code></code></pre>
+    <button class="primary" id="copy" data-icon="copy">Copy code</button>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>

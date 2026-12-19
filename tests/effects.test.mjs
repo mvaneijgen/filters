@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {presets, initial, snippet, definition} from '../effects.js'
+
+test('release metadata', () => {
+  assert.match(readFileSync('index.html', 'utf8'), /class="version">v1\.0</)
+  assert.equal(readFileSync('CNAME','utf8').trim(), 'filters.mvaneijgen.nl')
+})
+
+for (const name of Object.keys(presets)) {
+  test(name + ' exports valid references for each target and motion', () => {
+    for (const target of ['', '::before', '::after']) {
+      for (const mode of ['Grow', 'Shrink', 'Pulse']) {
+        const p = {...initial(name), mode, animate: true}
+        const html = snippet(name, p, '.test', target)
+        assert.ok(html.includes('.test' + target + ' {'))
+        assert.match(html, /prefers-reduced-motion: reduce/)
+        assert.match(html, mode === 'Pulse' ? /repeatCount="indefinite"/ : /fill="freeze"/)
+        assert.doesNotMatch(html, /undefined|NaN|<script/)
+        const refs = [...html.matchAll(/filter: url\("#([^"]+)"\)/g)].map(m => m[1])
+        assert.equal(new Set(refs).size, 2)
+        for (const ref of refs) assert.ok(html.includes('<filter id="' + ref + '"'))
+        const still = definition(name, {...p, animate: false}, refs[1])
+        assert.doesNotMatch(still, /<animate/)
+        assert.ok(html.includes(still))
+      }
+    }
+  })
+}
+
+test('halftone can color pixels directly or cast an offset shadow', () => {
+  const p = initial('Halftone')
+  const shadow = definition('Halftone', p, 'test')
+  assert.match(shadow, /<feOffset dx="16" dy="22"/)
+  assert.match(shadow, /<feMergeNode in="SourceGraphic"/)
+  assert.match(shadow, /<feTile/)
+  const surface = definition('Halftone', {...p, layer:'Element'}, 'test')
+  assert.doesNotMatch(surface, /feOffset|feMerge/)
+  assert.match(surface, /in2="SourceAlpha"/)
+})
