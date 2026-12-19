@@ -1,4 +1,5 @@
-import {editor} from './assets/editor.min.js'
+import {editor} from './assets/editor.min.js?v=1.2'
+import {inspector} from './values.js'
 import {start, primitives, resolveTile, exportSource} from './source.js'
 
 const $ = selector => document.querySelector(selector)
@@ -45,15 +46,38 @@ export async function makeStudio({historyButtons, toast}) {
   const stage = $('#stage')
   const feedback = $('#feedback')
   let name, params, draft, file = 'svg', custom = false
-  let timer, revision = 0, imageURL, imageData
+  let timer, revision = 0, imageURL, imageData, trial, revealLast = false
+  let visual = true
   const cm = editor($('#source'), value => {
+    trial = null
     draft[file] = value
+    if (visual) values.show(name + file, file, value, revealLast)
     save()
     historyButtons()
     clearTimeout(timer)
     feedback.textContent = 'Updating…'
-    timer = setTimeout(draw, 180)
+    timer = setTimeout(draw, visual ? 0 : 180)
   })
+  const values = inspector($('#values'), cm, content => {
+    trial = content == null ? null : {...draft, [file]:content}
+    if (!timer) timer = setTimeout(draw, 40)
+  })
+
+  function view(showValues) {
+    visual = showValues
+    trial = null
+    $('#values').hidden = !visual
+    $('#source').hidden = visual
+    $('#values-view').setAttribute('aria-pressed', visual)
+    $('#code-view').setAttribute('aria-pressed', !visual)
+    $('#file-help').textContent = visual
+      ? 'Drag a dotted label or use its slider. Type a number for an exact value. Switch to Code for the full source.'
+      : help[file]
+    if (visual) values.show(name + file, file, draft[file])
+    else cm.refresh()
+  }
+  $('#values-view').onclick = () => view(true)
+  $('#code-view').onclick = () => view(false)
 
   function save() {
     drafts.set(name, draft)
@@ -75,7 +99,7 @@ export async function makeStudio({historyButtons, toast}) {
     for (const button of document.querySelectorAll('[data-file]')) {
       button.setAttribute('aria-pressed', button.dataset.file === next)
     }
-    $('#file-help').textContent = help[file]
+    view(visual)
     historyButtons()
   }
   function show(effect, values) {
@@ -97,7 +121,7 @@ export async function makeStudio({historyButtons, toast}) {
     open('svg')
     draw()
   }
-  function validate() {
+  function validate(draft) {
     if (/<\s*\/\s*style/i.test(draft.css)) return 'CSS · Enter CSS rules without style tags.'
     const cssError = cm.cssError(draft.css)
     if (cssError) return 'CSS · Check line ' + cssError
@@ -115,15 +139,17 @@ export async function makeStudio({historyButtons, toast}) {
   }
   async function draw() {
     clearTimeout(timer)
+    timer = null
     const current = ++revision
     if (stage.hidden || !name) return
     syncSample()
-    const issue = validate()
+    const active = trial || draft
+    const issue = validate(active)
     if (issue) {
       status(issue + (stage.childElementCount ? ' · Showing last preview' : ''), true)
       return
     }
-    let html = draft.html
+    let html = active.html
     if (!custom) {
       const sample = $('#subject').cloneNode(true)
       sample.className = 'filtered'
@@ -151,9 +177,9 @@ export async function makeStudio({historyButtons, toast}) {
     // images/fonts can load in this opaque origin. No scripts or network requests.
     const policy = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="${policy}">
-      <style>${base}body{color:${ink}}\n${draft.css}
+      <style>${base}body{color:${ink}}\n${active.css}
       ${bypass ? '*,*::before,*::after{filter:none!important}' : ''}</style>
-      <body>${resolveTile(draft)}${html}</body>`
+      <body>${resolveTile(active)}${html}</body>`
     frame.style.visibility = 'hidden'
     frame.onload = () => {
       if (current !== revision) { frame.remove(); return }
@@ -173,7 +199,9 @@ export async function makeStudio({historyButtons, toast}) {
     const end = draft.svg.lastIndexOf('</filter>')
     if (end < 0) return status('SVG · Add a closing </filter> tag first.', true)
     open('svg')
-    cm.insert(end, '  ' + addition + '\n  ')
+    revealLast = true
+    try { cm.insert(end, '  ' + addition + '\n  ') }
+    finally { revealLast = false }
   }
   $('#new').onclick = () => replace(true)
   $('#reload').onclick = () => replace(false)
@@ -191,7 +219,7 @@ export async function makeStudio({historyButtons, toast}) {
     $('#edit').hidden = custom || $('#subject').dataset.sample === 'section'
   }
   function code() {
-    const issue = validate()
+    const issue = validate(draft)
     $('#instructions').textContent = issue || 'Paste once in your HTML. Use the selector from the CSS tab.' +
       (draft.svg.includes('tile.svg') ? ' The tile is embedded automatically.' : '')
     $('#copy').disabled = !!issue

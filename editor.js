@@ -1,13 +1,16 @@
 import {basicSetup} from 'codemirror'
 import {EditorState, Compartment} from '@codemirror/state'
 import {EditorView, keymap} from '@codemirror/view'
-import {undo, redo, undoDepth, redoDepth, indentWithTab} from '@codemirror/commands'
+import {undo, redo, undoDepth, redoDepth, indentWithTab, isolateHistory} from '@codemirror/commands'
 import {xml} from '@codemirror/lang-xml'
 import {html} from '@codemirror/lang-html'
 import {css} from '@codemirror/lang-css'
 import {oneDark} from '@codemirror/theme-one-dark'
 
 const languages = {css: css(), html: html(), svg: xml(), tile: xml()}
+export function parse(file, text) {
+  return languages[file].language.parser.parse(text)
+}
 
 export function editor(parent, onEdit) {
   const theme = new Compartment()
@@ -36,7 +39,7 @@ export function editor(parent, onEdit) {
   }
   function insert(at, text) {
     view.dispatch({changes: {from: at, insert: text}, selection: {anchor: at, head: at + text.length}, scrollIntoView:true})
-    view.focus()
+    if (parent.offsetWidth) view.focus()
   }
   function cssError(source) {
     const tree = languages.css.language.parser.parse(source)
@@ -48,6 +51,10 @@ export function editor(parent, onEdit) {
   }
   return {
     open, insert, recolor, cssError,
+    patch(from, to, insert) {
+      view.dispatch({changes: {from, to, insert}, annotations: isolateHistory.of('full')})
+    },
+    refresh() { view.requestMeasure() },
     undo: () => undo(view), redo: () => redo(view),
     canUndo: () => undoDepth(view.state) > 0,
     canRedo: () => redoDepth(view.state) > 0

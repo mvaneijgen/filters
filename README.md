@@ -18,9 +18,12 @@ Each filter follows visible pixels. An opaque section casts a rectangular shadow
 ## Advanced mode
 
 1. Start with **Controls**. Choose a preset and adjust the sliders. **Advanced** opens the generated code or restores your last edited draft for that preset.
-2. Edit **SVG** or choose **Add SVG primitive** to append a step. Try adding `feGaussianBlur` after Halftone and changing `stdDeviation` to `0.6`. Use **Tile** to change the pattern inside `feImage`. Export embeds the tile.
-3. Use **CSS** to change selectors, add hover effects or write keyframes. The generated animation starter disables its filter for reduced motion. You can edit that rule.
-4. Open **HTML** to try your own markup. The preview runs in a sandbox with scripts and external requests blocked. Use **Get code** to copy the filter and optionally your custom HTML.
+2. Open **Values** to expand a filter step. Drag a dotted label horizontally, move the slider, or enter an exact number. Hold **Shift** during a drag for finer control. **+ Attribute** adds optional settings. **Code** edits the same draft directly.
+3. Choose **Add SVG primitive** to append a step. Try adding `feGaussianBlur` after Halftone and changing `stdDeviation` to `0.6`. Use **Tile** to change the pattern inside `feImage`. Export embeds the tile.
+4. Use **CSS** to change selectors, add hover effects or write keyframes. The generated animation starter disables its filter for reduced motion. You can edit that rule.
+5. Open **HTML** to try your own markup. The preview runs in a sandbox with scripts and external requests blocked. Use **Get code** to copy the filter and optionally your custom HTML.
+
+Values reads the active source file, including hand-written filter steps. Lists such as animation keyframes and matrices expand into individual numbers. Use Code to change units, edit complex expressions, remove attributes or rearrange steps.
 
 Edits save in local browser storage, separately for each effect. Slider settings and source can diverge. **From controls** replaces the current draft with the slider version. **New** starts with a single neutral offset. Both commands ask before replacing saved work. Copy code to keep additional versions.
 

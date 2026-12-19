@@ -1,5 +1,6 @@
 import { presets, initial, motionControls, definition, snippet } from './effects.js?v=1.1'
 import { icon } from './icons.js?v=1.1'
+import { draggable } from './drag.js'
 
 const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
@@ -248,6 +249,7 @@ function controls() {
       preview()
     }
     input.onchange = () => { editing = false }
+    if (!color) draggable(input.labels[0], input)
     text.onchange = () => {
       if (color && !/^#?[\da-f]{6}$/i.test(text.value)) return sync()
       if (!text.value) return sync()
@@ -274,7 +276,7 @@ async function switchMode(next) {
   if (next && !studio) {
     $('#advanced').disabled = true
     try {
-      const {makeStudio} = await import('./studio.js')
+      const {makeStudio} = await import('./studio.js?v=1.2')
       studio = await makeStudio({historyButtons, toast})
     } catch (error) {
       console.error(error)
