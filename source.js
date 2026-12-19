@@ -1,4 +1,5 @@
-import {definition} from './effects.js?v=1.1'
+import {definition} from './effects.js?v=1.3'
+import {animateDraft, gsapURL} from './motion.js'
 
 // Each starter can be appended to a chain. Omitted inputs default to the preceding result.
 export const primitives = {
@@ -71,11 +72,7 @@ export function start(name, params, blank = false) {
   })
   const css = `.filtered {
   filter: url("#${id}");
-}` + (params.animate && !blank ? `
-
-@media (prefers-reduced-motion: reduce) {
-  .filtered { filter: none; }
-}` : '')
+}`
   const html = `<div class="filtered" style="font: bold 12vw/1.2 sans-serif">
   Hello!
 </div>`
@@ -86,7 +83,10 @@ export function resolveTile({svg, tile}) {
   return svg.replace(/href\s*=\s*(["'])tile\.svg\1/g, () =>
     'href="data:image/svg+xml,' + encodeURIComponent(tile) + '"')
 }
-export function exportSource(source, includeMarkup) {
-  return `<style>\n${source.css}\n</style>\n${resolveTile(source)}` +
+export function exportSource(source, includeMarkup, libraries = true) {
+  const animated = /<animate\s/.test(source.svg)
+  const lib = animated && libraries ? `<script src="${gsapURL}"></script>\n` : ''
+  const motion = animated ? `\n<script>\n(${animateDraft})(document.currentScript.previousElementSibling, gsap, matchMedia('(prefers-reduced-motion: reduce)').matches);\n</script>` : ''
+  return lib + `<style>\n${source.css}\n</style>\n${resolveTile(source)}` + motion +
     (includeMarkup ? '\n' + source.html : '')
 }

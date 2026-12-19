@@ -1,3 +1,4 @@
+import {animationCode, eases} from './motion.js'
 // All dimensions are CSS pixels. Preview, thumbnails and export share the same renderer.
 const slider = (key, label, min, max, unit = 'px', step = 1) => ({ key, label, min, max, unit, step })
 const color = (key = 'color', label = 'Color') => ({ key, label, type: 'color' })
@@ -43,10 +44,11 @@ export const presets = {
 
 export const motionControls = [
   { key: 'mode', label: 'Motion', options: ['Pulse', 'Grow', 'Shrink'] },
+  { key: 'ease', label: 'Ease', options: eases },
   slider('duration', 'Duration', .4, 10, 's', .1),
   slider('depth', 'Intensity', 1, 100, '%')
 ]
-export const initial = name => ({ animate: false, mode: 'Pulse', duration: 3, depth: 55, ...presets[name].values })
+export const initial = name => ({ animate: false, mode: 'Pulse', ease: eases[0], duration: 3, depth: 55, ...presets[name].values })
 const round = value => +value.toFixed(3)
 const merge = (...inputs) => '<feMerge>' + inputs.map(input => `<feMergeNode in="${input}"/>`).join('') + '</feMerge>'
 
@@ -82,14 +84,22 @@ function dots(p, tween) {
     ${merge('shadow', 'SourceGraphic')}`
 }
 
-function primitives(name, p) {
-  function tween(attr, high, floor = 0) {
+function primitives(name, p, tracks) {
+  function tween(attr, high, floor = 0, target) {
     if (!p.animate) return ''
     const low = round(high + (floor - high) * p.depth / 100)
+    if (tracks) {
+      const selector = target || {
+        Halftone:'feFuncA', Grain:'feFlood', Ripple:'feDisplacementMap',
+        Outline:'feMorphology:nth-of-type(2)', Glow:'feGaussianBlur'
+      }[name]
+      tracks.push({selector, attr, high, low})
+      return ''
+    }
+    // Keep editable keyframes in the advanced SVG draft.
     const pulse = p.mode === 'Pulse'
     const values = pulse ? [high, low, high] : p.mode === 'Grow' ? [low, high] : [high, low]
-    const ease = '.42 0 .58 1'
-    return `<animate attributeName="${attr}" values="${values.join(';')}" dur="${p.duration}s" calcMode="spline" keySplines="${pulse ? ease + ';' + ease : ease}" ${pulse ? 'repeatCount="indefinite"' : 'fill="freeze"'}/>`
+    return `<animate attributeName="${attr}" values="${values.join(';')}" dur="${p.duration}s" data-ease="${p.ease}" calcMode="linear" ${pulse ? 'repeatCount="indefinite"' : 'fill="freeze"'}/>`
   }
   const opacity = p.opacity / 100
   switch (name) {
@@ -99,7 +109,7 @@ function primitives(name, p) {
       const dy = index ? p.y : -p.y
       return `<feFlood flood-color="${p[key]}" flood-opacity="${opacity}"/>
     <feComposite in2="SourceAlpha" operator="in"/>
-    <feOffset dx="${dx}" dy="${dy}" result="${key}">${tween('dx', dx)}${tween('dy', dy)}</feOffset>`
+    <feOffset dx="${dx}" dy="${dy}" result="${key}">${tween('dx', dx, 0, '[result="' + key + '"]')}${tween('dy', dy, 0, '[result="' + key + '"]')}</feOffset>`
     }).join('\n    ') + '\n    ' + merge('left', 'right', 'SourceGraphic')
     case 'Grain': return `<feTurbulence type="fractalNoise" baseFrequency="${round(.65 / p.size)}" numOctaves="3" seed="${p.seed}"/>
     <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4 0 0 0 -1.6" result="noise"/>
@@ -123,26 +133,23 @@ function primitives(name, p) {
   }
 }
 
-export function definition(name, p, id) {
+export function definition(name, p, id, tracks) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="${id}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-    ${primitives(name, p)}
+    ${primitives(name, p, tracks)}
   </filter>
 </svg>`
 }
 
-export function snippet(name, p, selector, target) {
+export function snippet(name, p, selector, target, libraries = true) {
   const rule = selector + target
   const id = 'fl-' + name.toLowerCase().replaceAll(' ', '-') + '-' + rule.replace(/[^\w-]+/g, '-').replace(/^-/, '')
-  const still = p.animate ? '\n' + definition(name, {...p, animate: false}, id + '-still') : ''
-  const reduced = p.animate ? `
-  @media (prefers-reduced-motion: reduce) {
-    ${rule} { filter: url("#${id}-still"); }
-  }` : ''
+  const tracks = []
+  const svg = definition(name, p, id, tracks)
   return `<style>
   ${rule} {
     filter: url("#${id}");
-  }${reduced}
+  }
 </style>
-${definition(name, p, id)}${still}`
+${svg}${animationCode(id, tracks, p, libraries)}`
 }

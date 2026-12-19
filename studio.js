@@ -1,6 +1,7 @@
 import {editor} from './assets/editor.min.js?v=1.2'
-import {inspector} from './values.js'
-import {start, primitives, resolveTile, exportSource} from './source.js'
+import {inspector} from './values.js?v=1.3'
+import {start, primitives, resolveTile, exportSource} from './source.js?v=1.3'
+import {animateDraft} from './motion.js'
 
 const $ = selector => document.querySelector(selector)
 const help = {
@@ -47,7 +48,7 @@ export async function makeStudio({historyButtons, toast}) {
   const feedback = $('#feedback')
   let name, params, draft, file = 'svg', custom = false
   let timer, revision = 0, imageURL, imageData, trial, revealLast = false
-  let visual = true
+  let visual = true, animation
   const cm = editor($('#source'), value => {
     trial = null
     draft[file] = value
@@ -171,10 +172,12 @@ export async function makeStudio({historyButtons, toast}) {
     const bypass = $('#compare').getAttribute('aria-pressed') === 'true'
     const frame = document.createElement('iframe')
     frame.title = 'Advanced preview'
-    frame.setAttribute('sandbox', '')
+    // The parent needs DOM access to tween SVG attributes. Frame scripts
+    // remain forbidden by both sandbox and CSP.
+    frame.setAttribute('sandbox', 'allow-same-origin')
     frame.referrerPolicy = 'no-referrer'
     // Keep user code out of the editor document. Only inline styles and embedded
-    // images/fonts can load in this opaque origin. No scripts or network requests.
+    // images/fonts can load. No scripts or network requests.
     const policy = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="${policy}">
       <style>${base}body{color:${ink}}\n${active.css}
@@ -183,6 +186,8 @@ export async function makeStudio({historyButtons, toast}) {
     frame.style.visibility = 'hidden'
     frame.onload = () => {
       if (current !== revision) { frame.remove(); return }
+      animation?.kill()
+      if (frame.contentDocument) animation = animateDraft(frame.contentDocument, gsap, matchMedia('(prefers-reduced-motion: reduce)').matches)
       for (const old of stage.querySelectorAll('iframe')) if (old !== frame) old.remove()
       frame.style.visibility = ''
       status(bypass ? 'Effect hidden' : 'Live preview' + (custom ? ' · Custom HTML' : ''))
@@ -220,15 +225,17 @@ export async function makeStudio({historyButtons, toast}) {
   }
   function code() {
     const issue = validate(draft)
+    $('#include-libs').hidden = !/<animate\s/.test(draft.svg)
     $('#instructions').textContent = issue || 'Paste once in your HTML. Use the selector from the CSS tab.' +
-      (draft.svg.includes('tile.svg') ? ' The tile is embedded automatically.' : '')
+      (draft.svg.includes('tile.svg') ? ' The tile is embedded automatically.' : '') +
+      ($('#include-libs').hidden ? '' : ' Load GSAP once per page.')
     $('#copy').disabled = !!issue
-    $('code').textContent = issue ? '' : exportSource(draft, $('#markup').checked)
+    $('code').textContent = issue ? '' : exportSource(draft, $('#markup').checked, $('#libs').checked)
   }
   return {
     show, code, draw, usingHTML: () => custom,
     sample() { custom = false; draw() },
-    close() { ++revision; clearTimeout(timer); stage.replaceChildren(); name = null; custom = false },
+    close() { ++revision; animation?.kill(); clearTimeout(timer); stage.replaceChildren(); name = null; custom = false },
     cm
   }
 }

@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Filter Lab · Live SVG &amp; CSS effects</title>
   <script>try { if (localStorage.getItem('fl-theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}</script>
-  <meta name="description" content="Experiment with animated halftone shadows, grain, distortion and more. Preview on text, images and sections. Copy the SVG and CSS to your site.">
+  <meta name="description" content="Experiment with SVG and PixiJS filters animated by GSAP. Preview halftone shadows, grain and distortion on text, images and sections.">
   <link rel="icon" href="assets/mark.svg">
   <link rel="preload" href="assets/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=1.1">
   <link rel="stylesheet" href="samples.css">
-  <link rel="stylesheet" href="studio.css?v=1.2">
-  <script type="module" src="app.js?v=1.2"></script>
+  <link rel="stylesheet" href="studio.css?v=1.3">
+  <script src="assets/gsap.min.js" defer></script>
+  <script type="module" src="app.js?v=1.3"></script>
 </head>
 <body>
   <header>
     <h1><img src="assets/mark.svg" width="36" height="36" alt="">Filter Lab</h1>
-    <span class="version">v1.2</span>
+    <span class="version">v1.3</span>
     <div id="modes" role="group" aria-label="Editing mode">
       <button id="simple" aria-pressed="true" data-icon="sliders">Controls</button>
       <button id="advanced" aria-pressed="false" data-icon="code">Advanced</button>
@@ -69,6 +70,11 @@
     </div>
     <aside aria-label="Effect controls">
       <div class="inspector">
+        <div class="engine" role="group" aria-label="Renderer">
+          <button data-renderer="svg" aria-pressed="true">SVG</button>
+          <button data-renderer="pixi" aria-pressed="false">PixiJS</button>
+        </div>
+        <p id="renderer-note" role="status" hidden></p>
         <div class="title">
           <h2 id="effect-name"></h2>
           <button id="reset" data-icon="reset" aria-label="Reset effect" title="Reset effect"></button>
@@ -129,6 +135,7 @@
       <label>Apply to<select id="target"><option value="">Element</option><option>::before</option><option>::after</option></select></label>
     </div>
     <label class="check" id="include-markup" hidden><input type="checkbox" id="markup">Include custom HTML</label>
+    <label class="check" id="include-libs" hidden><input type="checkbox" id="libs" checked>Include library scripts</label>
     <p id="instructions"></p>
     <pre tabindex="0"><code></code></pre>
     <button class="primary" id="copy" data-icon="copy">Copy code</button>

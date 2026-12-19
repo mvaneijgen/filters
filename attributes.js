@@ -1,6 +1,8 @@
 import {parse} from './assets/editor.min.js?v=1.2'
+import {eases} from './motion.js'
 
 const enums = {
+  'data-ease': eases.join(' '),
   'color-interpolation-filters': 'sRGB linearRGB auto',
   filterUnits: 'objectBoundingBox userSpaceOnUse',
   primitiveUnits: 'userSpaceOnUse objectBoundingBox',

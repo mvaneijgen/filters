@@ -1,4 +1,6 @@
-import { presets, initial, motionControls, definition, snippet } from './effects.js?v=1.1'
+import { presets, initial, motionControls, definition, snippet } from './effects.js?v=1.3'
+import { animateSVG } from './motion.js'
+import { mountPixi, pixiSettings, pixiSnippet } from './pixi.js'
 import { icon } from './icons.js?v=1.1'
 import { draggable } from './drag.js'
 
@@ -12,7 +14,7 @@ const prefersStill = matchMedia('(prefers-reduced-motion: reduce)').matches
 const effects = Object.fromEntries(names.map(name => [name, initial(name)]))
 if (prefersStill) effects.Halftone.animate = false
 let state = {
-  name: names[0], effects, sample: 'text', words: 'Groovy', typeface: 'display',
+  name: names[0], renderer:'svg', effects, sample: 'text', words: 'Groovy', typeface: 'display',
   stars: true, image: 'assets/peak.jpg', shape: 0, background: null
 }
 const settings = () => state.effects[state.name]
@@ -20,6 +22,7 @@ const past = [], future = []
 let zoom = 100
 let bypass = false
 let revision = 0
+let timeline, pixi, loading, captureKey
 let toastTimeout
 let fields = []
 
@@ -96,6 +99,7 @@ function paintBackground() {
   $('#custom').value = color
   $('.rainbow').classList.toggle('selected', !backgrounds.includes(color))
   if (advanced) studio.draw()
+  else if (pixi) updatePixi()
 }
 
 function burst(points, radius) {
@@ -146,11 +150,67 @@ function subject() {
   }
   all('[data-sample]').forEach(button => pressed(button, button.dataset.sample === state.sample))
   if (advanced) studio.sample()
+  else if (pixi) updatePixi()
 }
 new ResizeObserver(fit).observe($('#viewport'))
 document.fonts.ready.then(fit)
 
+const wantsPixi = () => !advanced && !bypass && state.renderer === 'pixi'
+function rendererUI() {
+  for (const button of all('[data-renderer]')) pressed(button, button.dataset.renderer === state.renderer)
+  $('#renderer-note').hidden = state.renderer !== 'pixi'
+  $('#renderer-note').textContent = loading ? 'Preparing PixiJS…' : 'WebGL · Snapshot of the element'
+}
+function fallback(error) {
+  console.warn('PixiJS preview unavailable', error)
+  if (!wantsPixi()) return
+  state.renderer = 'svg'
+  toast('PixiJS needs WebGL and a readable image. Switched to SVG.')
+  preview()
+}
+function updatePixi() {
+  if (!wantsPixi()) return
+  const options = pixiSettings(state.name, settings())
+  const key = JSON.stringify([state.sample, state.image, state.words, state.typeface, state.stars,
+    state.shape, getComputedStyle($('#canvas')).color])
+  if (pixi) {
+    try {
+      pixi.update(options)
+      if (captureKey !== key) {
+        captureKey = key
+        pixi.refresh().catch(fallback)
+      }
+    } catch (error) { fallback(error) }
+    return
+  }
+  if (loading) return
+  loading = Promise.all([import('./assets/pixi.min.mjs'), import('./assets/capture.min.js')])
+    .then(async ([PIXI, capture]) => {
+      if (!wantsPixi()) return
+      const instance = await mountPixi($('#subject'), options, PIXI, capture, gsap)
+      if (!wantsPixi()) return instance.destroy()
+      pixi = instance
+      captureKey = key
+      updatePixi()
+    }).catch(fallback).finally(() => { loading = null; rendererUI() })
+  rendererUI()
+}
+all('[data-renderer]').forEach(button => button.onclick = () => {
+  if (button.dataset.renderer === state.renderer) return
+  remember()
+  state.renderer = button.dataset.renderer
+  bypass = false
+  preview()
+})
+
 function preview() {
+  timeline?.kill()
+  timeline = null
+  if (!wantsPixi() && pixi) {
+    pixi.destroy()
+    pixi = null
+  }
+  rendererUI()
   tool($('#compare'), bypass ? 'hidden' : 'eye', bypass ? 'Show effect' : 'Hide effect')
   pressed($('#compare'), bypass)
   if (advanced) {
@@ -159,13 +219,19 @@ function preview() {
     studio.show(state.name, settings())
     return studio.draw()
   }
+  if ($('#replay')) tool($('#replay'), 'reset', 'Replay animation')
+  if (state.renderer === 'pixi') {
+    $('#subject').style.filter = 'none'
+    $('#definitions').replaceChildren()
+    return updatePixi()
+  }
   // WebKit can keep an old filter alive if its replacement reuses the same ID.
   const id = 'live-' + ++revision
-  $('#definitions').innerHTML = definition(state.name, settings(), id)
+  const tracks = []
+  $('#definitions').innerHTML = definition(state.name, settings(), id, tracks)
   const svg = $('#definitions svg')
-  svg.setCurrentTime(0)
   $('#subject').style.filter = bypass ? 'none' : 'url(#' + id + ')'
-  if ($('#replay')) tool($('#replay'), 'reset', 'Replay animation')
+  if (!bypass) timeline = animateSVG(svg, tracks, settings())
 }
 
 function field(config) {
@@ -197,7 +263,7 @@ function controls() {
   $('#controls').innerHTML = (p.layer ? field(layer) : '') +
     groups.map(([name, list]) => `<section class="group">
       <div class="group-title"><h3>${name}</h3></div>${list.map(field).join('')}</section>`).join('') +
-    `<section class="group"><div class="group-title"><h3><label for="animate">Animation</label></h3>
+    `<section class="group"><div class="group-title"><h3><label for="animate">Animation</label> <span class="gsap-badge">GSAP</span></h3>
       <div class="motion">${p.animate ? '<button id="replay" aria-label="Replay animation"></button>' : ''}
       <input type="checkbox" role="switch" id="animate" ${p.animate ? 'checked' : ''}></div></div>
       ${p.animate ? motionControls.map(field).join('') : ''}</section>`
@@ -276,7 +342,7 @@ async function switchMode(next) {
   if (next && !studio) {
     $('#advanced').disabled = true
     try {
-      const {makeStudio} = await import('./studio.js?v=1.2')
+      const {makeStudio} = await import('./studio.js?v=1.3')
       studio = await makeStudio({historyButtons, toast})
     } catch (error) {
       console.error(error)
@@ -284,6 +350,7 @@ async function switchMode(next) {
     } finally { $('#advanced').disabled = false }
   }
   advanced = next
+  if (advanced && state.renderer === 'pixi') toast('Advanced edits SVG. Return to Controls for PixiJS.')
   if (!advanced) studio.close()
   document.body.classList.toggle('advanced', advanced)
   pressed($('#advanced'), advanced)
@@ -417,6 +484,11 @@ function code() {
   $('#copy').innerHTML = icon('copy') + 'Copy code'
   if (advanced) return studio.code()
   const selector = $('#selector').value.trim()
+  const gpu = state.renderer === 'pixi'
+  const libs = $('#libs').checked
+  $('#include-libs').hidden = !gpu && !settings().animate
+  $('#target').disabled = gpu
+  if (gpu) $('#target').value = ''
   const target = $('#target').value
   const valid = selector && !/[{}<>;,]/.test(selector) && CSS.supports('selector(' + selector + target + ')')
   $('#copy').disabled = !valid
@@ -425,9 +497,11 @@ function code() {
       ? 'The pseudo-element needs existing CSS content and dimensions. Use a wrapper for images.'
       : 'The filter follows the visible pixels of the selected element.')
     : 'Enter a single valid CSS selector.'
-  $('code').textContent = valid ? snippet(state.name, settings(), selector, target) : ''
+  if (valid && gpu) $('#instructions').textContent = 'Paste after the element. Use same-origin or CORS-enabled images. Requires WebGL, PixiJS, html-to-image' + (settings().animate ? ' and GSAP.' : '.')
+  if (valid && settings().animate && !gpu) $('#instructions').textContent += ' Load GSAP once per page.'
+  $('code').textContent = valid ? (gpu ? pixiSnippet(state.name, settings(), selector, libs) : snippet(state.name, settings(), selector, target, libs)) : ''
 }
-$('#markup').onchange = code
+$('#libs').onchange = $('#markup').onchange = code
 $('#export').onclick = () => {
   $('#markup').checked = advanced && studio.usingHTML()
   code()

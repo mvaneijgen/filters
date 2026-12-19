@@ -1,4 +1,4 @@
-import {groups, choices, numbers, limits} from './attributes.js'
+import {groups, choices, numbers, limits} from './attributes.js?v=1.3'
 import {draggable} from './drag.js'
 
 function el(tag, cls, text) {

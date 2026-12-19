@@ -5,7 +5,7 @@ import {presets, initial, snippet, definition} from '../effects.js'
 
 test('release metadata', () => {
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-  assert.equal(version, '1.2.0')
+  assert.equal(version, '1.3.0')
   assert.ok(readFileSync('index.html', 'utf8').includes('class="version">v' + version.slice(0, -2) + '<'))
   assert.equal(readFileSync('CNAME','utf8').trim(), 'filters.mvaneijgen.nl')
 })
@@ -18,14 +18,16 @@ for (const name of Object.keys(presets)) {
         const html = snippet(name, p, '.test', target)
         assert.ok(html.includes('.test' + target + ' {'))
         assert.match(html, /prefers-reduced-motion: reduce/)
-        assert.match(html, mode === 'Pulse' ? /repeatCount="indefinite"/ : /fill="freeze"/)
-        assert.doesNotMatch(html, /undefined|NaN|<script/)
+        assert.match(html, mode === 'Pulse' ? /"repeat":-1/ : /"repeat":0/)
+        assert.match(html, /gsap.timeline/)
+        assert.doesNotMatch(html, /undefined|NaN|<animate/)
         const refs = [...html.matchAll(/filter: url\("#([^"]+)"\)/g)].map(m => m[1])
-        assert.equal(new Set(refs).size, 2)
+        assert.equal(new Set(refs).size, 1)
         for (const ref of refs) assert.ok(html.includes('<filter id="' + ref + '"'))
-        const still = definition(name, {...p, animate: false}, refs[1])
+        const still = snippet(name, {...p, animate: false}, '.test',target)
         assert.doesNotMatch(still, /<animate/)
-        assert.ok(html.includes(still))
+        assert.doesNotMatch(still, /<script/)
+        assert.ok(html.startsWith(still))
       }
     }
   })
