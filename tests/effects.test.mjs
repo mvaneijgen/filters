@@ -5,7 +5,7 @@ import {presets, initial, snippet, definition} from '../effects.js'
 
 test('release metadata', () => {
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-  assert.equal(version, '1.5.0')
+  assert.equal(version, '1.6.0')
   assert.ok(readFileSync('index.html', 'utf8').includes('class="version">v' + version.slice(0, -2) + '<'))
   assert.equal(readFileSync('CNAME','utf8').trim(), 'filters.mvaneijgen.nl')
 })
